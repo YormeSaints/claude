@@ -1,0 +1,16 @@
+{
+  "name": "saas-monetization",
+  "version": "1.0.0",
+  "description": "SaaS monetization API with Stripe subscriptions",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "stripe": "^14.0.0",
+    "dotenv": "^16.3.1",
+    "uuid": "^9.0.0"
+  }
+}
