@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giveaway Roulette</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23EF476F'/%3E%3Cpath d='M16 1a15 15 0 0 1 15 15H16z' fill='%23FFD166'/%3E%3Cpath d='M16 16h15a15 15 0 0 1-15 15z' fill='%2306D6A0'/%3E%3Cpath d='M16 16v15A15 15 0 0 1 1 16z' fill='%234CC9F0'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23101019'/%3E%3C/svg%3E">
+<style>
+/* ============================================================
+   THEME
+   ============================================================ */
+:root{
+  --bg:#07070e;
+  --bg-glow-a:#241348;
+  --bg-glow-b:#08243a;
+  --panel:#101019;
+  --panel-2:#181826;
+  --line:rgba(255,255,255,.10);
+  --line-2:rgba(255,255,255,.06);
+  --txt:#f4f5fb;
+  --muted:#98a0bd;
+  --gold:#ffd166;
+  --pink:#ef476f;
+  --mint:#06d6a0;
+  --sky:#4cc9f0;
+  --violet:#9b5de5;
+  --panel-w:400px;
+  --radius:14px;
+  --font:"Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:var(--font);
+  color:var(--txt);
+  background:var(--bg);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+/* Ambient background glow */
+body::before{
+  content:"";
+  position:fixed; inset:-20%;
+  background:
+    radial-gradient(50% 45% at 22% 18%, var(--bg-glow-a) 0%, transparent 60%),
+    radial-gradient(45% 45% at 82% 78%, var(--bg-glow-b) 0%, transparent 60%);
+  filter:blur(30px);
+  opacity:.9;
+  pointer-events:none;
+  z-index:0;
+}
+
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:10px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ============================================================
+   APP SHELL
+   ============================================================ */
+#app{
+  position:relative; z-index:1;
+  height:100%;
+  display:grid;
+  grid-template-columns:1fr var(--panel-w);
+  grid-template-rows:auto 1fr;
+  grid-template-areas:"top panel" "stage panel";
+  transition:grid-template-columns .32s cubic-bezier(.4,0,.2,1);
+}
+body.panel-hidden #app{grid-template-columns:1fr 0px}
+body.panel-hidden #panel{transform:translateX(100%);opacity:0;pointer-events:none}
+
+/* ---------- Top bar ---------- */
+#topbar{
+  grid-area:top;
+  display:flex; align-items:center; gap:28px;
+  padding:18px 28px 10px;
+  min-width:0;
+}
+#eventTitle{
+  margin:0; font-size:clamp(20px,2.4vw,38px); font-weight:800;
+  letter-spacing:-.02em; line-height:1.1;
+  outline:none; border-radius:8px; padding:2px 8px; margin-left:-8px;
+  max-width:min(50vw,900px);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#eventTitle:focus{background:rgba(255,255,255,.07);box-shadow:0 0 0 2px var(--sky)}
+#prizeTag{
+  font-size:clamp(12px,1.1vw,17px); font-weight:700; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--gold);
+  padding:6px 14px; border:1px solid rgba(255,209,102,.35);
+  border-radius:999px; background:rgba(255,209,102,.08);
+  white-space:nowrap;
+}
+#prizeTag:empty{display:none}
+.stats{display:flex; gap:26px; margin-left:auto; align-items:flex-end}
+.stat{text-align:right; line-height:1}
+.stat b{display:block; font-size:clamp(22px,2.6vw,40px); font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums}
+.stat span{font-size:11px; text-transform:uppercase; letter-spacing:.16em; color:var(--muted)}
+.stat.pool b{color:var(--sky)}
+.stat.drawn b{color:var(--gold)}
+#panelToggle{
+  width:44px;height:44px;border-radius:12px;flex:none;
+  border:1px solid var(--line); background:rgba(255,255,255,.04);
+  display:grid;place-items:center; color:var(--muted);
+  transition:.18s;
+}
+#panelToggle:hover{background:rgba(255,255,255,.10);color:var(--txt)}
+
+/* ---------- Stage ---------- */
+#stage{
+  grid-area:stage;
+  position:relative;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:10px 24px 24px;
+  min-height:0; min-width:0;
+}
+#stageInner{
+  position:relative;
+  flex:1; width:100%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:0;
+}
+
+/* Wheel — #wheelWrap is sized to an exact square by sizeWheel() so the
+   pointer and the centre spin button always line up with the canvas. */
+#wheelWrap{position:relative; flex:none}
+#wheel{display:block; width:100%; height:100%; border-radius:50%;
+  box-shadow:0 0 0 8px rgba(255,255,255,.05), 0 0 90px rgba(155,93,229,.30), 0 30px 80px rgba(0,0,0,.55)}
+#pointer{
+  position:absolute; top:-2px; left:50%; transform:translateX(-50%);
+  width:0;height:0; z-index:4;
+  border-left:19px solid transparent; border-right:19px solid transparent;
+  border-top:38px solid var(--gold);
+  filter:drop-shadow(0 4px 10px rgba(0,0,0,.6));
+}
+#pointer::after{
+  content:""; position:absolute; left:-19px; top:-14px;
+  width:38px;height:14px;border-radius:4px;background:var(--gold);
+}
+
+/* Reel */
+#reelWrap{position:relative; width:min(1100px,100%); display:none}
+body.mode-reel #reelWrap{display:block}
+body.mode-reel #wheelWrap{display:none}
+.reel-window{
+  --item-h:104px;
+  height:calc(var(--item-h) * 5);
+  overflow:hidden; position:relative;
+  border-radius:22px;
+  background:linear-gradient(180deg,rgba(20,20,34,.96),rgba(12,12,22,.96));
+  border:1px solid var(--line);
+  box-shadow:inset 0 0 120px rgba(0,0,0,.75), 0 30px 80px rgba(0,0,0,.5);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 80%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 20%,#000 80%,transparent 100%);
+}
+#reelStrip{will-change:transform}
+.reel-item{
+  height:104px; display:flex; align-items:center; justify-content:center;
+  font-size:clamp(24px,3.4vw,52px); font-weight:800; letter-spacing:-.02em;
+  padding:0 32px; text-align:center;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  color:rgba(244,245,251,.55);
+}
+.reel-marker{
+  position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
+  height:104px; pointer-events:none; border-radius:16px;
+  border:2px solid var(--gold);
+  box-shadow:0 0 40px rgba(255,209,102,.35), inset 0 0 40px rgba(255,209,102,.10);
+}
+.reel-marker::before,.reel-marker::after{
+  content:""; position:absolute; top:50%; transform:translateY(-50%);
+  border-top:12px solid transparent; border-bottom:12px solid transparent;
+}
+.reel-marker::before{left:-1px; border-left:16px solid var(--gold)}
+.reel-marker::after{right:-1px; border-right:16px solid var(--gold)}
+
+/* Spin button — centre hub in wheel mode, a pill under the reel otherwise.
+   It sits outside #wheelWrap so switching modes never hides it. */
+#spinBtn{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:clamp(110px,14vh,190px); aspect-ratio:1/1;
+  border-radius:50%; z-index:5;
+  background:radial-gradient(circle at 35% 30%,#fff3d0,var(--gold) 45%,#e8a92b 100%);
+  color:#2b1c00; font-weight:900; letter-spacing:.06em;
+  font-size:clamp(15px,1.5vw,24px);
+  box-shadow:0 0 0 6px rgba(255,209,102,.16), 0 14px 34px rgba(0,0,0,.55);
+  transition:transform .14s ease, box-shadow .2s ease, filter .2s;
+}
+#spinBtn:hover:not(:disabled){transform:translate(-50%,-50%) scale(1.06); box-shadow:0 0 0 12px rgba(255,209,102,.20), 0 18px 44px rgba(0,0,0,.6)}
+#spinBtn:active:not(:disabled){transform:translate(-50%,-50%) scale(.97)}
+#spinBtn:disabled{filter:grayscale(.8) brightness(.65); cursor:not-allowed}
+body.mode-reel #spinBtn{
+  position:static; transform:none; width:auto; aspect-ratio:auto;
+  border-radius:999px; padding:20px 64px; margin:30px 0 0; flex:none;
+}
+body.mode-reel #spinBtn:hover:not(:disabled){transform:scale(1.04)}
+body.spinning #spinBtn{pointer-events:none; filter:grayscale(.4) brightness(.8)}
+
+#hint{
+  margin:16px 0 0; height:22px;
+  font-size:13px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);
+  text-align:center;
+}
+#emptyState{
+  position:absolute; inset:0; display:grid; place-content:center; text-align:center; gap:10px;
+  background:rgba(7,7,14,.86); backdrop-filter:blur(6px); border-radius:24px; z-index:6;
+}
+#emptyState h2{margin:0;font-size:clamp(22px,2.6vw,34px)}
+#emptyState p{margin:0;color:var(--muted);max-width:44ch;line-height:1.6}
+#emptyState .btn{margin:8px auto 0}
+
+/* ============================================================
+   SIDE PANEL
+   ============================================================ */
+#panel{
+  grid-area:panel;
+  background:var(--panel);
+  border-left:1px solid var(--line);
+  display:flex; flex-direction:column; min-height:0;
+  transition:transform .32s cubic-bezier(.4,0,.2,1), opacity .25s;
+}
+.tabs{display:flex; border-bottom:1px solid var(--line); flex:none}
+.tab{
+  flex:1; padding:16px 6px 13px; font-size:12px; font-weight:700;
+  letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
+  border-bottom:2px solid transparent; transition:.18s;
+}
+.tab:hover{color:var(--txt); background:rgba(255,255,255,.03)}
+.tab.active{color:var(--txt); border-bottom-color:var(--sky)}
+.tabpane{display:none; padding:20px; overflow-y:auto; flex:1; min-height:0}
+.tabpane.active{display:block}
+
+.field{margin-bottom:16px}
+.field > label{display:block; font-size:11px; font-weight:700; letter-spacing:.12em;
+  text-transform:uppercase; color:var(--muted); margin-bottom:7px}
+.hint{font-size:12px; color:var(--muted); line-height:1.6; margin:7px 0 0}
+.hint code{background:rgba(255,255,255,.08); padding:1px 5px; border-radius:4px; font-size:11px}
+input[type=text],input[type=url],input[type=number],select,textarea{
+  width:100%; padding:11px 13px; border-radius:10px;
+  background:var(--panel-2); border:1px solid var(--line);
+  transition:.16s; font-size:14px;
+}
+input:focus,select:focus,textarea:focus{outline:none; border-color:var(--sky); box-shadow:0 0 0 3px rgba(76,201,240,.16)}
+textarea{resize:vertical; min-height:130px; font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:13px; line-height:1.55}
+select{appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size:5px 5px; background-repeat:no-repeat; padding-right:36px}
+
+.btn{
+  padding:11px 18px; border-radius:10px; font-size:13px; font-weight:700;
+  background:rgba(255,255,255,.07); border:1px solid var(--line);
+  transition:.16s; white-space:nowrap;
+}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.btn.primary{background:var(--sky); border-color:var(--sky); color:#04202c}
+.btn.primary:hover:not(:disabled){background:#6fd6f5}
+.btn.gold{background:var(--gold); border-color:var(--gold); color:#2b1c00}
+.btn.gold:hover:not(:disabled){background:#ffdd8a}
+.btn.danger{color:var(--pink); border-color:rgba(239,71,111,.4)}
+.btn.danger:hover:not(:disabled){background:rgba(239,71,111,.16)}
+.btn.sm{padding:8px 13px; font-size:12px}
+.btn.block{width:100%}
+.row{display:flex; gap:9px; align-items:center}
+.row.wrap{flex-wrap:wrap}
+.row.mt{margin-top:14px}
+.grow{flex:1; min-width:0}
+
+/* Toggle switch */
+.switch{display:flex; align-items:center; gap:12px; padding:11px 0; cursor:pointer; user-select:none}
+.switch input{position:absolute; opacity:0; pointer-events:none}
+.switch .track{
+  width:44px;height:25px;border-radius:999px;background:rgba(255,255,255,.14);
+  position:relative; flex:none; transition:.2s;
+}
+.switch .track::after{
+  content:""; position:absolute; top:3px; left:3px; width:19px;height:19px;
+  border-radius:50%; background:#fff; transition:.2s cubic-bezier(.4,0,.2,1);
+}
+.switch input:checked + .track{background:var(--mint)}
+.switch input:checked + .track::after{transform:translateX(19px)}
+.switch .lbl{font-size:13px; line-height:1.4}
+.switch .lbl small{display:block; color:var(--muted); font-size:11.5px; margin-top:2px}
+
+/* Lists */
+.list{list-style:none; margin:0; padding:0; border:1px solid var(--line);
+  border-radius:12px; overflow:hidden; background:var(--panel-2)}
+.list li{
+  display:flex; align-items:center; gap:10px; padding:10px 12px;
+  border-bottom:1px solid var(--line-2); font-size:14px;
+}
+.list li:last-child{border-bottom:0}
+.list li .nm{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.list li .wt{
+  font-size:10.5px; font-weight:700; letter-spacing:.06em; color:var(--gold);
+  background:rgba(255,209,102,.12); padding:3px 7px; border-radius:999px; flex:none;
+}
+.list li .x{color:var(--muted); font-size:19px; line-height:1; padding:0 4px; flex:none; border-radius:6px}
+.list li .x:hover{color:var(--pink)}
+.list .empty{color:var(--muted); justify-content:center; padding:26px; font-size:13px}
+.list li .rank{
+  font-size:11px; font-weight:800; color:var(--muted); width:24px; flex:none;
+  font-variant-numeric:tabular-nums;
+}
+.list li .sub{font-size:11px; color:var(--muted); margin-top:2px}
+.list li.win .nm{font-weight:700}
+#poolList,#winnersList{max-height:calc(100vh - 340px); overflow-y:auto}
+.section-title{font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--muted); margin:22px 0 9px; padding-top:16px; border-top:1px solid var(--line)}
+.section-title:first-child{margin-top:0; padding-top:0; border-top:0}
+
+/* ============================================================
+   WINNER OVERLAY
+   ============================================================ */
+#winnerOverlay{
+  position:fixed; inset:0; z-index:60;
+  display:grid; place-items:center; text-align:center; padding:5vw;
+  background:radial-gradient(circle at 50% 42%, rgba(72,32,110,.85), rgba(5,5,11,.97) 62%);
+  backdrop-filter:blur(14px);
+  opacity:0; pointer-events:none; transition:opacity .4s;
+}
+#winnerOverlay.show{opacity:1; pointer-events:auto}
+.winner-card{max-width:min(1400px,92vw); transform:scale(.86); transition:transform .5s cubic-bezier(.2,1.4,.4,1)}
+#winnerOverlay.show .winner-card{transform:scale(1)}
+.winner-kicker{
+  font-size:clamp(12px,1.3vw,20px); font-weight:700; letter-spacing:.4em;
+  text-transform:uppercase; color:var(--gold); margin-bottom:min(3vh,26px);
+}
+#winnerName{
+  margin:0; font-weight:900; letter-spacing:-.035em; line-height:1.02;
+  font-size:clamp(46px,11vw,190px);
+  background:linear-gradient(180deg,#fff 25%,var(--gold));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-shadow:0 0 90px rgba(255,209,102,.28);
+  word-break:break-word;
+}
+#winnerPrize{
+  margin:min(3vh,26px) 0 0; font-size:clamp(15px,2.1vw,34px); font-weight:600; color:var(--txt); opacity:.82;
+}
+.winner-actions{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:min(6vh,52px)}
+.winner-actions .btn{padding:15px 30px; font-size:15px}
+#confetti{position:fixed; inset:0; z-index:70; pointer-events:none}
+
+/* ---------- Toasts ---------- */
+#toasts{position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
+  z-index:90; display:flex; flex-direction:column; gap:9px; align-items:center; pointer-events:none}
+.toast{
+  padding:12px 22px; border-radius:999px; font-size:13.5px; font-weight:600;
+  background:rgba(24,24,38,.96); border:1px solid var(--line);
+  box-shadow:0 12px 34px rgba(0,0,0,.5);
+  animation:toastIn .3s cubic-bezier(.2,1.3,.4,1);
+}
+.toast.ok{border-color:rgba(6,214,160,.5); color:var(--mint)}
+.toast.err{border-color:rgba(239,71,111,.5); color:var(--pink)}
+.toast.out{animation:toastOut .3s forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-10px)}}
+
+/* ---------- Presentation / responsive ---------- */
+body.presenting #panel{display:none}
+body.presenting #app{grid-template-columns:1fr 0}
+body.presenting #panelToggle{opacity:.25}
+body.presenting #topbar{padding:26px 44px 12px}
+
+@media (max-width:1100px){
+  :root{--panel-w:340px}
+  .stats{gap:16px}
+}
+@media (max-width:820px){
+  #app{grid-template-columns:1fr; grid-template-areas:"top" "stage"}
+  #panel{position:fixed; inset:auto 0 0 0; height:62vh; border-left:0; border-top:1px solid var(--line);
+    border-radius:18px 18px 0 0; z-index:40}
+  body.panel-hidden #panel{transform:translateY(100%)}
+  #eventTitle{font-size:20px}
+}
+</style>
+</head>
+<body class="mode-wheel">
+
+<div id="app">
+  <header id="topbar">
+    <h1 id="eventTitle" contenteditable="true" spellcheck="false">Giveaway Roulette</h1>
+    <div id="prizeTag"></div>
+    <div class="stats">
+      <div class="stat pool"><b id="statPool">0</b><span>in the pool</span></div>
+      <div class="stat drawn"><b id="statDrawn">0</b><span>winners</span></div>
+    </div>
+    <button id="panelToggle" title="Toggle panel (P)" aria-label="Toggle panel">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <path d="M3 6h18M3 12h18M3 18h18"/>
+      </svg>
+    </button>
+  </header>
+
+  <main id="stage">
+    <div id="stageInner">
+      <div id="wheelWrap">
+        <canvas id="wheel"></canvas>
+        <div id="pointer"></div>
+      </div>
+
+      <div id="reelWrap">
+        <div class="reel-window"><div id="reelStrip"></div></div>
+        <div class="reel-marker"></div>
+      </div>
+
+      <button id="spinBtn">SPIN</button>
+
+      <div id="emptyState">
+        <h2>No participants yet</h2>
+        <p>Import your Google Sheet, paste a list, or add names one by one in the <b>Import</b> tab.</p>
+        <button class="btn primary" id="emptyCta">Open import</button>
+      </div>
+    </div>
+    <p id="hint">Press SPACE to spin &nbsp;·&nbsp; F for fullscreen &nbsp;·&nbsp; P for panel</p>
+  </main>
+
+  <aside id="panel">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="pool">Pool</button>
+      <button class="tab" data-tab="import">Import</button>
+      <button class="tab" data-tab="winners">Winners</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+
+    <!-- ================= POOL ================= -->
+    <section class="tabpane active" data-pane="pool">
+      <form id="quickAddForm" class="row">
+        <input class="grow" type="text" id="quickAddInput" placeholder="Add a name and hit Enter…" autocomplete="off">
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+      <p class="hint">Late entries go here. Adding a name that already exists gives them an extra entry.</p>
+
+      <div class="row mt">
+        <input class="grow" type="text" id="poolSearch" placeholder="Search the pool…" autocomplete="off">
+      </div>
+      <p class="hint" id="poolSummary">Empty.</p>
+      <ul class="list" id="poolList"></ul>
+
+      <div class="row wrap mt">
+        <button class="btn sm" id="exportPool">Export CSV</button>
+        <button class="btn sm" id="demoFill">Load demo names</button>
+        <button class="btn sm danger" id="clearPool">Clear all</button>
+      </div>
+    </section>
+
+    <!-- ================= IMPORT ================= -->
+    <section class="tabpane" data-pane="import">
+      <div class="section-title">Google Sheet</div>
+      <div class="field">
+        <label for="sheetUrl">Sheet URL</label>
+        <input type="url" id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+        <p class="hint">Share the sheet as <b>Anyone with the link → Viewer</b>, then paste the normal URL.
+          A <code>File → Share → Publish to web</code> CSV link works too.</p>
+      </div>
+      <div class="field">
+        <label for="sheetTab">Tab name <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="text" id="sheetTab" placeholder="Sheet1" autocomplete="off">
+      </div>
+      <div class="row">
+        <button class="btn primary grow" id="sheetLoad">Load sheet</button>
+        <button class="btn" id="sheetSync" title="Fetch again and add only new people">Sync new</button>
+      </div>
+
+      <div class="field" id="colPickWrap" style="display:none;margin-top:16px">
+        <label for="colPick">Name column</label>
+        <select id="colPick"></select>
+        <label for="weightPick" style="margin-top:12px">Entries column <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+        <select id="weightPick"></select>
+      </div>
+
+      <label class="switch">
+        <input type="checkbox" id="optAutoSync">
+        <span class="track"></span>
+        <span class="lbl">Auto-sync every 60s
+          <small>Keeps pulling new sign-ups while the sheet stays open.</small></span>
+      </label>
+      <p class="hint" id="sheetStatus"></p>
+
+      <div class="section-title">Paste a list</div>
+      <textarea id="pasteBox" placeholder="One name per line.&#10;&#10;Ana Lopez&#10;Marco Ruiz&#10;Yuki Tanaka, 3     ← optional: name, number of entries"></textarea>
+      <div class="row mt">
+        <button class="btn primary grow" id="pasteAdd">Add to pool</button>
+        <button class="btn" id="pasteReplace">Replace pool</button>
+      </div>
+
+      <div class="section-title">CSV file</div>
+      <input type="file" id="csvFile" accept=".csv,.tsv,.txt" style="display:none">
+      <button class="btn block" id="csvBtn">Choose a CSV file…</button>
+    </section>
+
+    <!-- ================= WINNERS ================= -->
+    <section class="tabpane" data-pane="winners">
+      <div class="field">
+        <label for="prizeInput">Current prize</label>
+        <input type="text" id="prizeInput" placeholder="e.g. Grand Prize — Nintendo Switch" autocomplete="off">
+        <p class="hint">Shown on the big screen and saved with each winner.</p>
+      </div>
+      <div class="section-title">Drawn so far</div>
+      <ul class="list" id="winnersList"></ul>
+      <div class="row wrap mt">
+        <button class="btn sm" id="exportWinners">Export CSV</button>
+        <button class="btn sm danger" id="clearWinners">Clear winners</button>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section class="tabpane" data-pane="settings">
+      <div class="field">
+        <label for="modeSel">Display mode</label>
+        <select id="modeSel">
+          <option value="auto">Auto — wheel up to 50, then reel</option>
+          <option value="wheel">Wheel</option>
+          <option value="reel">Name reel</option>
+        </select>
+        <p class="hint">The wheel is the showstopper but names get unreadable past ~50 people. The reel handles thousands.</p>
+      </div>
+
+      <div class="field">
+        <label for="durInput">Spin length — <span id="durVal">6.0</span>s</label>
+        <input type="range" id="durInput" min="2" max="15" step="0.5" value="6" style="width:100%">
+      </div>
+
+      <label class="switch">
+        <input type="checkbox" id="optRemove" checked>
+        <span class="track"></span>
+        <span class="lbl">Remove winner from the pool
+          <small>Turn on for multiple prizes so nobody wins twice.</small></span>
+      </label>
+
+      <label class="switch">
+        <input type="checkbox" id="optMerge">
+        <span class="track"></span>
+        <span class="lbl">Merge duplicate names
+          <small>Off: each sheet row is one entry, so duplicates mean better odds.</small></span>
+      </label>
+
+      <label class="switch">
+        <input type="checkbox" id="optSound" checked>
+        <span class="track"></span>
+        <span class="lbl">Sound effects
+          <small>Ticks while spinning, fanfare on the reveal.</small></span>
+      </label>
+
+      <label class="switch">
+        <input type="checkbox" id="optConfetti" checked>
+        <span class="track"></span>
+        <span class="lbl">Confetti</span>
+      </label>
+
+      <div class="row mt">
+        <button class="btn grow" id="fsBtn">Fullscreen (F)</button>
+      </div>
+
+      <div class="section-title">About the draw</div>
+      <p class="hint">
+        Winners are picked with <code>crypto.getRandomValues</code> — the browser's cryptographic
+        random source — <b>before</b> the animation starts. The wheel is then aimed at the result,
+        so the visuals never influence who wins.<br><br>
+        Everything is stored locally in this browser. Nothing is uploaded anywhere.
+      </p>
+      <div class="row mt">
+        <button class="btn sm danger block" id="resetAll">Reset everything</button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<div id="winnerOverlay">
+  <div class="winner-card">
+    <div class="winner-kicker" id="winnerKicker">Winner</div>
+    <h2 id="winnerName">—</h2>
+    <p id="winnerPrize"></p>
+    <div class="winner-actions">
+      <button class="btn gold" id="wNext">Next draw</button>
+      <button class="btn" id="wKeep">Put back in pool</button>
+      <button class="btn" id="wClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* =============================================================================
+   Giveaway Roulette — single-file app.
+   Sections: utils → state → participants → sheets → wheel → reel → spin →
+             winner/fx → ui wiring → init
+   ========================================================================== */
+
+const TAU = Math.PI * 2;
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---------- Cryptographic RNG -------------------------------------------- */
+// 53 bits of entropy in [0,1) from the browser's CSPRNG.
+function rand() {
+  const b = new Uint32Array(2);
+  crypto.getRandomValues(b);
+  return (b[0] * 2097152 + (b[1] >>> 11)) / 9007199254740992;
+}
+
+/* ---------- CSV ----------------------------------------------------------- */
+// Handles quoted fields, embedded commas/newlines and escaped "" quotes.
+function parseCSV(text, delim) {
+  text = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  if (!delim) delim = (text.split("\n")[0].split("\t").length > text.split("\n")[0].split(",").length) ? "\t" : ",";
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else quoted = false;
+      } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === delim) { row.push(field); field = ""; }
+    else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else field += c;
+  }
+  row.push(field);
+  if (row.length > 1 || row[0] !== "") rows.push(row);
+  return rows.map(r => r.map(f => f.trim()));
+}
+
+function toCSV(rows) {
+  return rows.map(r => r.map(v => {
+    v = String(v ?? "");
+    return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }).join(",")).join("\n");
+}
+
+function download(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- Toasts -------------------------------------------------------- */
+function toast(msg, kind = "") {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, 2600);
+}
+
+/* =============================================================================
+   STATE
+   ========================================================================== */
+const KEY = "giveaway-roulette.v1";
+
+const state = {
+  title: "Giveaway Roulette",
+  prize: "",
+  participants: [],            // [{ name, weight }]
+  winners: [],                 // [{ name, prize, at }]
+  sheet: { url: "", tab: "", col: "", weightCol: "", headers: [] },
+  opts: {
+    mode: "auto", duration: 6, removeWinner: true, mergeDupes: false,
+    sound: true, confetti: true, autoSync: false
+  }
+};
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { /* private mode / quota — the app still works in memory */ }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    Object.assign(state, d, {
+      sheet: Object.assign(state.sheet, d.sheet || {}),
+      opts:  Object.assign(state.opts,  d.opts  || {})
+    });
+    state.participants = (state.participants || []).filter(p => p && p.name);
+  } catch (e) { /* corrupt payload — start clean rather than crash on stage */ }
+}
+
+/* =============================================================================
+   PARTICIPANTS
+   ========================================================================== */
+const norm = n => n.trim().toLowerCase().replace(/\s+/g, " ");
+const totalEntries = () => state.participants.reduce((s, p) => s + p.weight, 0);
+
+function findIdx(name) {
+  const k = norm(name);
+  return state.participants.findIndex(p => norm(p.name) === k);
+}
+
+/** Add one name. Returns "new" | "extra" | null (rejected). */
+function addName(name, weight = 1) {
+  name = String(name).trim().replace(/\s+/g, " ");
+  if (!name) return null;
+  if (name.length > 80) name = name.slice(0, 80);
+  const i = findIdx(name);
+  if (i >= 0) {
+    if (state.opts.mergeDupes) return null;
+    state.participants[i].weight += weight;
+    return "extra";
+  }
+  state.participants.push({ name, weight });
+  return "new";
+}
+
+/**
+ * Bulk add. Rows are strings or [name, weight].
+ * `skipWinners` matters for the live workflow: people keep signing up right until
+ * the draw, so the sheet gets re-synced mid-event. Without this, anyone who already
+ * won would be silently put back into the pool and could win twice.
+ * Returns {added, extra, skipped}.
+ */
+function addMany(rows, { skipWinners = false } = {}) {
+  const drawn = (skipWinners && state.opts.removeWinner)
+    ? new Set(state.winners.map(w => norm(w.name)))
+    : null;
+
+  let added = 0, extra = 0, skipped = 0;
+  for (const r of rows) {
+    const [n, w] = Array.isArray(r) ? r : [r, 1];
+    if (drawn && drawn.has(norm(String(n)))) { skipped++; continue; }
+    const res = addName(n, Math.max(1, parseInt(w, 10) || 1));
+    if (res === "new") added++; else if (res === "extra") extra++;
+  }
+  if (added || extra) { save(); renderAll(); }
+  return { added, extra, skipped };
+}
+
+/** Parse the paste box: "Name" or "Name, 3" per line. */
+function parseLines(text) {
+  return text.split("\n").map(l => l.trim()).filter(Boolean).map(line => {
+    const m = line.match(/^(.*?)[,;\t]\s*(\d+)\s*$/);
+    return m ? [m[1].trim(), parseInt(m[2], 10)] : [line, 1];
+  }).filter(r => r[0]);
+}
+
+function removeAt(i) { state.participants.splice(i, 1); save(); renderAll(); }
+
+/* =============================================================================
+   GOOGLE SHEETS
+   ========================================================================== */
+/**
+ * Turn any Google Sheets link into a CSV endpoint that allows cross-origin reads.
+ * Supports both "publish to web" links and normal /spreadsheets/d/<id>/edit links
+ * (via the gviz endpoint, which needs link-sharing to be on).
+ */
+function sheetCsvUrl(url, tab) {
+  url = (url || "").trim();
+  if (!url) return null;
+
+  // Already a published-to-web link.
+  if (/\/spreadsheets\/d\/e\/|\/pub\b/.test(url)) {
+    if (/output=csv/.test(url)) return url;
+    return url.replace(/#.*$/, "") + (url.includes("?") ? "&" : "?") + "output=csv";
+  }
+  // Someone pasted a direct CSV/gviz export already.
+  if (/output=csv|tqx=out:csv/.test(url)) return url;
+
+  const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9\-_]+)/);
+  if (!m) return null;
+
+  let out = `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv`;
+  if (tab && tab.trim()) out += "&sheet=" + encodeURIComponent(tab.trim());
+  else {
+    const gid = url.match(/[#&?]gid=(\d+)/);
+    if (gid) out += "&gid=" + gid[1];
+  }
+  return out;
+}
+
+async function fetchSheetRows(url, tab) {
+  const csvUrl = sheetCsvUrl(url, tab);
+  if (!csvUrl) throw new Error("That doesn't look like a Google Sheets link.");
+  const res = await fetch(csvUrl, { redirect: "follow", cache: "no-store" });
+  if (!res.ok) throw new Error("Google returned " + res.status + ". Is the sheet shared with anyone who has the link?");
+  const text = await res.text();
+  if (/^\s*</.test(text)) throw new Error("Got a login page instead of data. Set sharing to “Anyone with the link”.");
+  const rows = parseCSV(text).filter(r => r.some(c => c !== ""));
+  if (!rows.length) throw new Error("The sheet came back empty.");
+  return rows;
+}
+
+// Words that mark a row as column headings rather than data.
+const HEADERISH = /^(.*\b)?(name|nombre|participante?|entrant|player|user|usuario|email|correo|entries|entradas|tickets|boletos|weight|timestamp|marca temporal|id|#)(\b.*)?$/i;
+
+/** Extract [name, weight] pairs using the currently selected columns. */
+function rowsToEntries(rows) {
+  // A sheet of bare names with no heading row is common — don't eat the first person.
+  const hasHeader = rows.length > 1 && rows[0].some(c => c && HEADERISH.test(c));
+  const headers = hasHeader
+    ? rows[0].map((h, i) => h || `Column ${i + 1}`)
+    : rows[0].map((_, i) => `Column ${i + 1}`);
+  const firstDataRow = hasHeader ? 1 : 0;
+
+  let nameIdx = headers.indexOf(state.sheet.col);
+  if (nameIdx < 0) {
+    nameIdx = headers.findIndex(h => /name|nombre|participant|entrant|player|user|full.?name/i.test(h));
+    if (nameIdx < 0) nameIdx = 0;
+    state.sheet.col = headers[nameIdx];
+  }
+  let wIdx = state.sheet.weightCol ? headers.indexOf(state.sheet.weightCol) : -1;
+
+  state.sheet.headers = headers;
+  const out = [];
+  for (let i = firstDataRow; i < rows.length; i++) {
+    const name = (rows[i][nameIdx] || "").trim();
+    if (!name) continue;
+    const w = wIdx >= 0 ? Math.max(1, parseInt(rows[i][wIdx], 10) || 1) : 1;
+    out.push([name, w]);
+  }
+  return out;
+}
+
+function fillColumnPickers(headers) {
+  const wrap = $("#colPickWrap");
+  const col = $("#colPick"), wcol = $("#weightPick");
+  col.innerHTML = headers.map(h => `<option>${escapeHtml(h)}</option>`).join("");
+  wcol.innerHTML = `<option value="">— none (1 entry per row) —</option>` +
+                   headers.map(h => `<option>${escapeHtml(h)}</option>`).join("");
+  col.value = state.sheet.col || headers[0];
+  wcol.value = state.sheet.weightCol || "";
+  wrap.style.display = "";
+}
+
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let lastSheetRows = null;
+
+async function loadSheet({ replace }) {
+  const url = $("#sheetUrl").value.trim();
+  const tab = $("#sheetTab").value.trim();
+  if (!url) { toast("Paste the sheet URL first", "err"); return; }
+
+  const btns = [$("#sheetLoad"), $("#sheetSync")];
+  btns.forEach(b => b.disabled = true);
+  $("#sheetStatus").textContent = "Fetching…";
+  try {
+    const rows = await fetchSheetRows(url, tab);
+    lastSheetRows = rows;
+    state.sheet.url = url; state.sheet.tab = tab;
+
+    const entries = rowsToEntries(rows);
+    fillColumnPickers(state.sheet.headers);
+
+    if (replace) { state.participants = []; state.winners = []; }
+    const { added, extra, skipped } = addMany(entries, { skipWinners: true });
+
+    const when = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("#sheetStatus").textContent =
+      `${entries.length} names read · ${added} new` +
+      (extra ? ` · ${extra} extra entries` : "") +
+      (skipped ? ` · ${skipped} already won` : "") +
+      ` · last synced ${when}`;
+    toast(added || extra ? `Added ${added} new ${added === 1 ? "person" : "people"}` : "Already up to date", "ok");
+    save();
+  } catch (err) {
+    $("#sheetStatus").textContent = "";
+    toast(err.message || "Could not read the sheet", "err");
+  } finally {
+    btns.forEach(b => b.disabled = false);
+  }
+}
+
+let autoSyncTimer = null;
+function updateAutoSync() {
+  clearInterval(autoSyncTimer);
+  if (state.opts.autoSync && state.sheet.url) {
+    autoSyncTimer = setInterval(() => {
+      if (!spinning && !$("#winnerOverlay").classList.contains("show")) loadSheet({ replace: false });
+    }, 60000);
+  }
+}
+
+/* =============================================================================
+   WHEEL RENDERING
+   ========================================================================== */
+const SEG_COLORS = [
+  "#EF476F", "#FFD166", "#06D6A0", "#4CC9F0", "#9B5DE5",
+  "#F78C6B", "#F15BB5", "#00BBF9", "#8AC926", "#FF7B00"
+];
+
+const wheelCanvas = $("#wheel");
+const wctx = wheelCanvas.getContext("2d");
+let rotation = 0;          // radians
+let wheelSegments = [];    // [{ name, start, end, mid, color }]
+// Cached — getComputedStyle inside the per-label draw loop is a real cost at 60fps.
+const FONT_STACK = getComputedStyle(document.body).fontFamily;
+
+function buildSegments() {
+  const ps = state.participants;
+  const total = totalEntries() || 1;
+  let acc = 0;
+  wheelSegments = ps.map((p, i) => {
+    const start = (acc / total) * TAU;
+    acc += p.weight;
+    const end = (acc / total) * TAU;
+    // Avoid the same colour touching itself where the ring closes.
+    let c = SEG_COLORS[i % SEG_COLORS.length];
+    if (i === ps.length - 1 && ps.length > 1 && c === SEG_COLORS[0]) c = SEG_COLORS[1];
+    return { name: p.name, start, end, mid: (start + end) / 2, color: c };
+  });
+}
+
+function sizeWheel() {
+  const wrap = $("#wheelWrap");
+  const stage = $("#stageInner").getBoundingClientRect();
+  // Square, and never taller than the stage — the pointer needs a little headroom.
+  const size = Math.max(140, Math.min(stage.width, stage.height - 8));
+  wrap.style.width = size + "px";
+  wrap.style.height = size + "px";
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  wheelCanvas.width = Math.round(size * dpr);
+  wheelCanvas.height = Math.round(size * dpr);
+  wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawWheel();
+}
+
+function drawWheel() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const size = wheelCanvas.width / dpr;
+  const R = size / 2, cx = R, cy = R;
+  wctx.clearRect(0, 0, size, size);
+  if (!wheelSegments.length) return;
+
+  const rOuter = R - 6;
+  const rHub = R * 0.13;
+
+  wctx.save();
+  wctx.translate(cx, cy);
+  wctx.rotate(rotation);
+
+  const showLabels = wheelSegments.length <= 60;
+  for (const s of wheelSegments) {
+    // Slice
+    wctx.beginPath();
+    wctx.moveTo(0, 0);
+    wctx.arc(0, 0, rOuter, s.start, s.end);
+    wctx.closePath();
+    wctx.fillStyle = s.color;
+    wctx.fill();
+    if (wheelSegments.length <= 120) {
+      wctx.strokeStyle = "rgba(0,0,0,.30)";
+      wctx.lineWidth = 1.5;
+      wctx.stroke();
+    }
+
+    if (!showLabels) continue;
+
+    // Label, reading outward from the hub
+    const arc = s.end - s.start;
+    const fs = clamp(rOuter * arc * 0.42, 9, Math.min(34, rOuter * 0.075));
+    if (fs < 8) continue;
+
+    wctx.save();
+    wctx.rotate(s.mid);
+    wctx.textAlign = "right";
+    wctx.textBaseline = "middle";
+    wctx.font = `700 ${fs}px ${FONT_STACK}`;
+    wctx.fillStyle = "rgba(0,0,0,.82)";
+
+    const maxW = rOuter - rHub - fs * 0.9;
+    let label = s.name;
+    if (wctx.measureText(label).width > maxW) {
+      while (label.length > 1 && wctx.measureText(label + "…").width > maxW) label = label.slice(0, -1);
+      label += "…";
+    }
+    wctx.fillText(label, rOuter - fs * 0.55, 0);
+    wctx.restore();
+  }
+
+  // Rim
+  wctx.beginPath();
+  wctx.arc(0, 0, rOuter, 0, TAU);
+  wctx.strokeStyle = "rgba(255,255,255,.16)";
+  wctx.lineWidth = 5;
+  wctx.stroke();
+  wctx.restore();
+
+  // Hub (behind the spin button)
+  wctx.beginPath();
+  wctx.arc(cx, cy, R * 0.145, 0, TAU);
+  wctx.fillStyle = "#0d0d16";
+  wctx.fill();
+}
+
+/** Segment index currently under the pointer (12 o'clock). */
+function segmentAtPointer() {
+  if (!wheelSegments.length) return -1;
+  let a = (-Math.PI / 2 - rotation) % TAU;
+  if (a < 0) a += TAU;
+  for (let i = 0; i < wheelSegments.length; i++) {
+    if (a >= wheelSegments[i].start && a < wheelSegments[i].end) return i;
+  }
+  return wheelSegments.length - 1;
+}
+
+/* =============================================================================
+   REEL RENDERING
+   ========================================================================== */
+const ITEM_H = 104;
+const reelStrip = $("#reelStrip");
+
+function renderReelIdle() {
+  const ps = state.participants;
+  if (!ps.length) { reelStrip.innerHTML = ""; return; }
+  const items = [];
+  for (let i = 0; i < 5; i++) items.push(ps[i % ps.length].name);
+  reelStrip.style.transform = "translateY(0px)";
+  reelStrip.innerHTML = items.map(n => `<div class="reel-item">${escapeHtml(n)}</div>`).join("");
+}
+
+/* =============================================================================
+   SPIN
+   ========================================================================== */
+let spinning = false;
+
+/** Weighted crypto pick. Returns an index into state.participants. */
+function pickWinnerIndex() {
+  const total = totalEntries();
+  let r = rand() * total;
+  for (let i = 0; i < state.participants.length; i++) {
+    r -= state.participants[i].weight;
+    if (r < 0) return i;
+  }
+  return state.participants.length - 1;
+}
+
+const easeOut = t => 1 - Math.pow(1 - t, 5);
+
+function spin() {
+  if (spinning || !state.participants.length) return;
+  spinning = true;
+  document.body.classList.add("spinning");
+  sound.resume();
+
+  const winnerIdx = pickWinnerIndex();      // decided up front, from the CSPRNG
+  const winner = state.participants[winnerIdx];
+  const dur = state.opts.duration * 1000;
+
+  const done = () => {
+    spinning = false;
+    document.body.classList.remove("spinning");
+    showWinner(winner);
+  };
+
+  if (isReelMode()) spinReel(winnerIdx, dur, done);
+  else spinWheel(winnerIdx, dur, done);
+}
+
+function spinWheel(winnerIdx, dur, done) {
+  const seg = wheelSegments[winnerIdx];
+  // Land anywhere within the slice (cosmetic only — the winner is already fixed).
+  const jitterable = (seg.end - seg.start) * 0.72;
+  const target = seg.mid + (rand() - 0.5) * jitterable;
+
+  // Rotation that puts `target` under the pointer at 12 o'clock.
+  let end = -Math.PI / 2 - target;
+  const startRot = rotation;
+  let delta = (end - startRot) % TAU;
+  if (delta < 0) delta += TAU;
+  const turns = 5 + Math.floor(rand() * 4);
+  const totalDelta = delta + TAU * turns;
+
+  const t0 = performance.now();
+  let lastSeg = -1, lastTick = 0;
+
+  (function frame(now) {
+    const t = clamp((now - t0) / dur, 0, 1);
+    rotation = startRot + totalDelta * easeOut(t);
+    drawWheel();
+
+    const s = segmentAtPointer();
+    if (s !== lastSeg) {
+      if (lastSeg !== -1 && now - lastTick > 28) { sound.tick(t); lastTick = now; }
+      lastSeg = s;
+    }
+
+    if (t < 1) requestAnimationFrame(frame);
+    else { rotation %= TAU; drawWheel(); setTimeout(done, 260); }
+  })(t0);
+}
+
+function spinReel(winnerIdx, dur, done) {
+  const ps = state.participants;
+  const RUNWAY = 55;                 // filler names before the real one
+  const CENTER = 2;                  // centre slot of the 5-row window
+  const names = [];
+  for (let i = 0; i < RUNWAY; i++) names.push(ps[Math.floor(rand() * ps.length)].name);
+  names.push(ps[winnerIdx].name);
+  for (let i = 0; i < 3; i++) names.push(ps[Math.floor(rand() * ps.length)].name);
+
+  reelStrip.innerHTML = names.map(n => `<div class="reel-item">${escapeHtml(n)}</div>`).join("");
+  const endY = -(RUNWAY - CENTER) * ITEM_H;
+
+  const t0 = performance.now();
+  let lastIdx = -1, lastTick = 0;
+
+  (function frame(now) {
+    const t = clamp((now - t0) / dur, 0, 1);
+    const y = endY * easeOut(t);
+    reelStrip.style.transform = `translateY(${y}px)`;
+
+    const idx = Math.round(-y / ITEM_H);
+    if (idx !== lastIdx) {
+      if (lastIdx !== -1 && now - lastTick > 28) { sound.tick(t); lastTick = now; }
+      lastIdx = idx;
+    }
+
+    if (t < 1) requestAnimationFrame(frame);
+    else {
+      // Highlight the landed row, then reveal.
+      const el = reelStrip.children[RUNWAY];
+      if (el) { el.style.color = "var(--gold)"; el.style.textShadow = "0 0 40px rgba(255,209,102,.5)"; }
+      setTimeout(done, 320);
+    }
+  })(t0);
+}
+
+/* =============================================================================
+   WINNER + EFFECTS
+   ========================================================================== */
+let pendingWinner = null;
+
+function showWinner(p) {
+  pendingWinner = p;
+  const n = state.winners.length + 1;
+  $("#winnerKicker").textContent = state.opts.removeWinner && state.winners.length ? `Winner #${n}` : "Winner";
+  $("#winnerName").textContent = p.name;
+  $("#winnerPrize").textContent = state.prize || "";
+  $("#winnerOverlay").classList.add("show");
+
+  state.winners.push({ name: p.name, prize: state.prize || "", at: Date.now() });
+  if (state.opts.removeWinner) {
+    const i = findIdx(p.name);
+    if (i >= 0) state.participants.splice(i, 1);
+  }
+  save(); renderAll();
+
+  sound.fanfare();
+  if (state.opts.confetti) confetti.burst();
+}
+
+function closeWinner() {
+  $("#winnerOverlay").classList.remove("show");
+  pendingWinner = null;
+  confetti.stop();
+}
+
+/** Undo the removal for the winner currently on screen. */
+function keepWinner() {
+  if (!pendingWinner) return;
+  if (state.opts.removeWinner && findIdx(pendingWinner.name) < 0) {
+    state.participants.push({ name: pendingWinner.name, weight: pendingWinner.weight });
+  }
+  // Drop the history entry we just wrote.
+  state.winners.pop();
+  save(); renderAll();
+  toast(`${pendingWinner.name} is back in the pool`, "ok");
+  closeWinner();
+}
+
+/* ---------- Confetti ------------------------------------------------------ */
+const confetti = (() => {
+  const cv = $("#confetti"), ctx = cv.getContext("2d");
+  let parts = [], raf = null, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function burst() {
+    resize();
+    parts = [];
+    const n = Math.min(260, Math.round(innerWidth / 6));
+    for (let i = 0; i < n; i++) {
+      parts.push({
+        x: Math.random() * innerWidth,
+        y: -20 - Math.random() * innerHeight * 0.7,
+        vx: (Math.random() - 0.5) * 2.4,
+        vy: 2.2 + Math.random() * 4.2,
+        w: 6 + Math.random() * 8,
+        h: 9 + Math.random() * 12,
+        rot: Math.random() * TAU,
+        vr: (Math.random() - 0.5) * 0.24,
+        c: SEG_COLORS[Math.floor(Math.random() * SEG_COLORS.length)]
+      });
+    }
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    let alive = 0;
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.vy += 0.045; p.vx *= 0.998;
+      if (p.y < innerHeight + 40) alive++;
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.c;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (alive > 0) raf = requestAnimationFrame(tick);
+    else { raf = null; ctx.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+
+  function stop() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null; parts = [];
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+  }
+
+  addEventListener("resize", () => { if (raf) resize(); });
+  return { burst, stop };
+})();
+
+/* ---------- Sound (synthesised — no asset files) -------------------------- */
+const sound = (() => {
+  let ac = null;
+  const ok = () => state.opts.sound && ac && ac.state === "running";
+
+  function resume() {
+    if (!state.opts.sound) return;
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume();
+    } catch (e) { /* audio unavailable — silent is fine */ }
+  }
+
+  function blip(freq, dur, type, gain) {
+    if (!ok()) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + dur);
+  }
+
+  // Pitch rises slightly as the spin winds down — reads as tension.
+  const tick = t => blip(1100 + t * 520, 0.035, "square", 0.045);
+
+  function fanfare() {
+    if (!state.opts.sound) return;
+    resume();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+      setTimeout(() => blip(f, 0.55, "triangle", 0.16), i * 110));
+  }
+
+  return { resume, tick, fanfare };
+})();
+
+/* =============================================================================
+   RENDERING / UI
+   ========================================================================== */
+function isReelMode() {
+  if (state.opts.mode === "reel") return true;
+  if (state.opts.mode === "wheel") return false;
+  return state.participants.length > 50;
+}
+
+function renderAll() {
+  buildSegments();
+
+  const reel = isReelMode();
+  document.body.classList.toggle("mode-reel", reel);
+  document.body.classList.toggle("mode-wheel", !reel);
+  if (reel) renderReelIdle(); else sizeWheel();
+
+  const n = state.participants.length;
+  const entries = totalEntries();
+  $("#statPool").textContent = n;
+  $("#statDrawn").textContent = state.winners.length;
+  $("#emptyState").style.display = n ? "none" : "grid";
+  $("#spinBtn").disabled = !n;
+  $("#prizeTag").textContent = state.prize || "";
+
+  $("#poolSummary").textContent = n
+    ? `${n} ${n === 1 ? "person" : "people"}${entries !== n ? ` · ${entries} entries` : ""}`
+    : "Empty.";
+
+  renderPool();
+  renderWinners();
+}
+
+function renderPool() {
+  const q = norm($("#poolSearch").value || "");
+  const ul = $("#poolList");
+  const list = state.participants
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => !q || norm(p.name).includes(q));
+
+  if (!list.length) {
+    ul.innerHTML = `<li class="empty">${state.participants.length ? "No matches." : "Nobody in the pool yet."}</li>`;
+    return;
+  }
+
+  const CAP = 300;
+  const shown = list.slice(0, CAP);
+  ul.innerHTML = shown.map(({ p, i }) => `
+    <li>
+      <span class="nm">${escapeHtml(p.name)}</span>
+      ${p.weight > 1 ? `<span class="wt">${p.weight}×</span>` : ""}
+      <button class="x" data-remove="${i}" title="Remove" aria-label="Remove ${escapeHtml(p.name)}">×</button>
+    </li>`).join("") +
+    (list.length > CAP ? `<li class="empty">+ ${list.length - CAP} more — use search to find someone</li>` : "");
+}
+
+function renderWinners() {
+  const ul = $("#winnersList");
+  if (!state.winners.length) { ul.innerHTML = `<li class="empty">No draws yet.</li>`; return; }
+  ul.innerHTML = state.winners.map((w, i) => `
+    <li class="win">
+      <span class="rank">#${i + 1}</span>
+      <span class="nm">${escapeHtml(w.name)}
+        ${w.prize ? `<span class="sub">${escapeHtml(w.prize)}</span>` : ""}</span>
+      <span class="sub">${new Date(w.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+    </li>`).reverse().join("");
+}
+
+/* ---------- Wiring -------------------------------------------------------- */
+function wire() {
+  // Tabs
+  $$(".tab").forEach(t => t.addEventListener("click", () => {
+    $$(".tab").forEach(x => x.classList.toggle("active", x === t));
+    $$(".tabpane").forEach(p => p.classList.toggle("active", p.dataset.pane === t.dataset.tab));
+  }));
+  const goTab = name => $(`.tab[data-tab="${name}"]`).click();
+
+  // Title & prize
+  const titleEl = $("#eventTitle");
+  titleEl.addEventListener("input", () => { state.title = titleEl.textContent.trim(); save(); });
+  titleEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); titleEl.blur(); } });
+
+  $("#prizeInput").addEventListener("input", e => {
+    state.prize = e.target.value.trim();
+    $("#prizeTag").textContent = state.prize;
+    save();
+  });
+
+  // Spin
+  $("#spinBtn").addEventListener("click", spin);
+  $("#emptyCta").addEventListener("click", () => goTab("import"));
+
+  // Pool tab
+  $("#quickAddForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const inp = $("#quickAddInput");
+    const name = inp.value.trim();
+    if (!name) return;
+    const res = addName(name);
+    if (!res) { toast(`${name} is already in`, "err"); }
+    else {
+      save(); renderAll();
+      const p = state.participants[findIdx(name)];
+      toast(res === "new" ? `${p.name} added` : `${p.name} now has ${p.weight} entries`, "ok");
+    }
+    inp.value = ""; inp.focus();
+  });
+
+  $("#poolSearch").addEventListener("input", renderPool);
+  $("#poolList").addEventListener("click", e => {
+    const b = e.target.closest("[data-remove]");
+    if (b) removeAt(+b.dataset.remove);
+  });
+
+  $("#exportPool").addEventListener("click", () => {
+    if (!state.participants.length) return toast("Pool is empty", "err");
+    download("participants.csv", toCSV([["Name", "Entries"], ...state.participants.map(p => [p.name, p.weight])]));
+  });
+
+  $("#demoFill").addEventListener("click", () => {
+    const demo = ["Ana López","Marco Ruiz","Yuki Tanaka","Sofia Rossi","Liam O'Connor","Priya Nair",
+      "Diego Fernández","Chloe Martin","Omar Haddad","Nina Petrova","Tomás Silva","Aisha Bello",
+      "Lucas Moreau","Mei Chen","Jonas Berg","Camila Torres","Rahul Mehta","Zoe Papadakis",
+      "Karim Benali","Elena Novak","Hugo Almeida","Sara Lindqvist","Andrés Vega","Fatima Zahra","Noah Weber"];
+    const { added } = addMany(demo);
+    toast(`${added} demo names loaded`, "ok");
+  });
+
+  $("#clearPool").addEventListener("click", () => {
+    if (!state.participants.length) return;
+    if (!confirm(`Remove all ${state.participants.length} people from the pool?`)) return;
+    state.participants = []; save(); renderAll(); toast("Pool cleared");
+  });
+
+  // Import tab
+  $("#sheetLoad").addEventListener("click", () => loadSheet({ replace: false }));
+  $("#sheetSync").addEventListener("click", () => loadSheet({ replace: false }));
+  // Changing a column re-reads the same data, so rebuild the pool rather than
+  // stacking a second (wrong-column) copy of everyone on top of the first.
+  const rereadColumns = () => {
+    if (!lastSheetRows) { save(); return; }
+    state.participants = [];
+    const { added } = addMany(rowsToEntries(lastSheetRows));
+    toast(`Pool rebuilt from “${state.sheet.col}” — ${added} people`, "ok");
+  };
+  $("#colPick").addEventListener("change", e => { state.sheet.col = e.target.value; save(); rereadColumns(); });
+  $("#weightPick").addEventListener("change", e => { state.sheet.weightCol = e.target.value; save(); rereadColumns(); });
+  $("#sheetUrl").addEventListener("change", e => { state.sheet.url = e.target.value.trim(); save(); updateAutoSync(); });
+  $("#sheetTab").addEventListener("change", e => { state.sheet.tab = e.target.value.trim(); save(); });
+
+  $("#pasteAdd").addEventListener("click", () => {
+    const rows = parseLines($("#pasteBox").value);
+    if (!rows.length) return toast("Nothing to add", "err");
+    const { added, extra, skipped } = addMany(rows, { skipWinners: true });
+    toast(`${added} added${extra ? `, ${extra} extra entries` : ""}` +
+          (skipped ? ` · ${skipped} already won` : ""), "ok");
+    $("#pasteBox").value = "";
+  });
+
+  $("#pasteReplace").addEventListener("click", () => {
+    const rows = parseLines($("#pasteBox").value);
+    if (!rows.length) return toast("Nothing to add", "err");
+    if (state.participants.length && !confirm("Replace the whole pool with this list?")) return;
+    state.participants = [];
+    const { added } = addMany(rows);
+    toast(`Pool replaced — ${added} people`, "ok");
+    $("#pasteBox").value = "";
+  });
+
+  $("#csvBtn").addEventListener("click", () => $("#csvFile").click());
+  $("#csvFile").addEventListener("change", e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const rows = parseCSV(String(r.result)).filter(x => x.some(c => c !== ""));
+      if (!rows.length) return toast("That file looked empty", "err");
+      lastSheetRows = rows;
+      state.sheet.col = "";                       // re-detect for this file
+      const entries = rowsToEntries(rows);
+      fillColumnPickers(state.sheet.headers);
+      const { added, extra, skipped } = addMany(entries, { skipWinners: true });
+      toast(`${added} added from ${f.name}${extra ? `, ${extra} extra` : ""}` +
+            (skipped ? ` · ${skipped} already won` : ""), "ok");
+    };
+    r.readAsText(f);
+    e.target.value = "";
+  });
+
+  // Winners tab
+  $("#exportWinners").addEventListener("click", () => {
+    if (!state.winners.length) return toast("No winners yet", "err");
+    download("winners.csv", toCSV([["#", "Name", "Prize", "Time"],
+      ...state.winners.map((w, i) => [i + 1, w.name, w.prize, new Date(w.at).toLocaleString()])]));
+  });
+  $("#clearWinners").addEventListener("click", () => {
+    if (!state.winners.length) return;
+    if (!confirm("Clear the winners list? People already removed from the pool stay removed.")) return;
+    state.winners = []; save(); renderAll();
+  });
+
+  // Settings
+  $("#modeSel").addEventListener("change", e => { state.opts.mode = e.target.value; save(); renderAll(); });
+  $("#durInput").addEventListener("input", e => {
+    state.opts.duration = +e.target.value;
+    $("#durVal").textContent = state.opts.duration.toFixed(1);
+    save();
+  });
+
+  const bindSwitch = (sel, key, after) => $(sel).addEventListener("change", e => {
+    state.opts[key] = e.target.checked; save(); if (after) after();
+  });
+  bindSwitch("#optRemove", "removeWinner");
+  bindSwitch("#optSound", "sound", () => state.opts.sound && sound.resume());
+  bindSwitch("#optConfetti", "confetti");
+  bindSwitch("#optAutoSync", "autoSync", updateAutoSync);
+  bindSwitch("#optMerge", "mergeDupes", () => {
+    if (!state.opts.mergeDupes) return;
+    // Collapse existing duplicates down to a single entry each.
+    const seen = new Map();
+    for (const p of state.participants) if (!seen.has(norm(p.name))) seen.set(norm(p.name), { name: p.name, weight: 1 });
+    state.participants = [...seen.values()];
+    save(); renderAll();
+  });
+
+  $("#fsBtn").addEventListener("click", toggleFullscreen);
+  $("#resetAll").addEventListener("click", () => {
+    if (!confirm("Wipe participants, winners and settings from this browser?")) return;
+    localStorage.removeItem(KEY);
+    location.reload();
+  });
+
+  // Winner overlay
+  $("#wNext").addEventListener("click", () => { closeWinner(); setTimeout(spin, 380); });
+  $("#wKeep").addEventListener("click", keepWinner);
+  $("#wClose").addEventListener("click", closeWinner);
+  $("#winnerOverlay").addEventListener("click", e => { if (e.target.id === "winnerOverlay") closeWinner(); });
+
+  // Panel
+  $("#panelToggle").addEventListener("click", () => document.body.classList.toggle("panel-hidden"));
+
+  // Keyboard
+  addEventListener("keydown", e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    if (typing) return;
+
+    if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      if ($("#winnerOverlay").classList.contains("show")) { closeWinner(); setTimeout(spin, 380); }
+      else spin();
+    } else if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
+    else if (e.key === "p" || e.key === "P") { document.body.classList.toggle("panel-hidden"); }
+    else if (e.key === "Escape") { closeWinner(); }
+  });
+
+  addEventListener("resize", () => { if (!isReelMode()) sizeWheel(); });
+  document.addEventListener("fullscreenchange", () => {
+    document.body.classList.toggle("presenting", !!document.fullscreenElement);
+    setTimeout(() => { if (!isReelMode()) sizeWheel(); }, 120);
+  });
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => toast("Fullscreen was blocked", "err"));
+}
+
+/* =============================================================================
+   INIT
+   ========================================================================== */
+function init() {
+  load();
+
+  $("#eventTitle").textContent = state.title || "Giveaway Roulette";
+  $("#prizeInput").value = state.prize || "";
+  $("#sheetUrl").value = state.sheet.url || "";
+  $("#sheetTab").value = state.sheet.tab || "";
+  $("#modeSel").value = state.opts.mode;
+  $("#durInput").value = state.opts.duration;
+  $("#durVal").textContent = Number(state.opts.duration).toFixed(1);
+  $("#optRemove").checked = state.opts.removeWinner;
+  $("#optMerge").checked = state.opts.mergeDupes;
+  $("#optSound").checked = state.opts.sound;
+  $("#optConfetti").checked = state.opts.confetti;
+  $("#optAutoSync").checked = state.opts.autoSync;
+  if (state.sheet.headers && state.sheet.headers.length) fillColumnPickers(state.sheet.headers);
+
+  wire();
+  renderAll();
+  updateAutoSync();
+
+  // The wheel needs a settled layout before it can size itself.
+  requestAnimationFrame(() => { if (!isReelMode()) sizeWheel(); });
+}
+
+init();
+
+/* Offline safety net when hosted (Render, Pages, anywhere HTTPS). Registration
+   only works on https/localhost, so opening the file directly just skips it. */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>

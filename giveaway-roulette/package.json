@@ -1,0 +1,14 @@
+{
+  "name": "giveaway-roulette",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Big-screen random winner picker for live giveaways. Single self-contained HTML file.",
+  "scripts": {
+    "start": "npx --yes http-server -p 8099 -o",
+    "serve": "npx --yes http-server -p 8099 -s",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.1"
+  }
+}

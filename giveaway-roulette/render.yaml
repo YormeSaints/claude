@@ -1,0 +1,28 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# A static site, not a web service, on purpose: Render's free web services spin
+# down when idle and take ~50s to wake up. That is fine for a hobby API and very
+# much not fine when a room is watching the screen. Static sites are always on,
+# served from a CDN, and free.
+services:
+  - type: web
+    name: giveaway-roulette
+    runtime: static
+    buildCommand: ""          # nothing to build — index.html is the whole app
+    staticPublishPath: .
+    pullRequestPreviewsEnabled: false
+    headers:
+      # The app has no backend and no third-party scripts; lock it down to match.
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      # The service worker must never be served stale, or an update can't land.
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
