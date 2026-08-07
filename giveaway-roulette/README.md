@@ -31,6 +31,24 @@ The repo ships a `render.yaml` blueprint, so this is a two-minute job:
 2. In Render: **New → Blueprint**, pick the repo, **Apply**.
 3. You get a URL like `https://giveaway-roulette.onrender.com`. Open it on the monitor.
 
+> **If this folder lives inside a larger repo:** Render's Blueprint flow only looks for
+> `render.yaml` at the repository root, so it won't find it in a subdirectory. Either
+> give this folder its own repo (below), or skip the blueprint and use
+> **New → Static Site** with **Root Directory** set to `giveaway-roulette`,
+> **Build Command** empty, and **Publish Directory** `.`.
+
+### Giving it its own repo
+
+```bash
+# from inside the giveaway-roulette folder
+git init && git add -A && git commit -m "Giveaway roulette"
+git branch -M main
+git remote add origin git@github.com:<you>/giveaway-roulette.git
+git push -u origin main
+```
+
+Then the one-click Blueprint flow above works as written.
+
 Render reads the blueprint and creates a **static site** — no build step, no server.
 That's deliberate: Render's free *web services* spin down when idle and take ~50 seconds
 to wake up, which you do not want with a room watching. Static sites are always on and
