@@ -109,6 +109,14 @@ body.panel-hidden #panel{transform:translateX(100%);opacity:0;pointer-events:non
   transition:.18s;
 }
 #panelToggle:hover{background:rgba(255,255,255,.10);color:var(--txt)}
+#showModeBtn{
+  display:flex; align-items:center; gap:8px; flex:none;
+  height:44px; padding:0 16px; border-radius:12px;
+  border:1px solid var(--line); background:rgba(255,255,255,.04);
+  color:var(--muted); font-size:13px; font-weight:700; transition:.18s;
+}
+#showModeBtn:hover{background:rgba(76,201,240,.14); border-color:var(--sky); color:var(--txt)}
+@media (max-width:1240px){ #showModeBtn span{display:none} #showModeBtn{padding:0 13px} }
 
 /* ---------- Stage ---------- */
 #stage{
@@ -365,6 +373,45 @@ body.presenting #app{grid-template-columns:1fr 0}
 body.presenting #panelToggle{opacity:.25}
 body.presenting #topbar{padding:26px 44px 12px}
 
+/* ---------- Show mode: the monitor-facing view ----------
+   Everything an operator needs is stripped out; what the room cares about
+   (who's in, what the prize is, the wheel) gets the whole screen. */
+body.show-mode #panel,
+body.show-mode #panelToggle,
+body.show-mode #showModeBtn,
+body.show-mode #hint{display:none}
+body.show-mode #app{grid-template-columns:1fr 0}
+/* The header is capped deliberately: every pixel it takes is a pixel off the
+   wheel's diameter, and on a monitor the wheel is what the room is watching. */
+body.show-mode #topbar{padding:1.8vh 3.5vw .8vh; gap:2.5vw}
+body.show-mode #stage{padding:0 2vw 1.8vh}
+body.show-mode #eventTitle{font-size:clamp(22px,2.2vw,42px); max-width:min(58vw,1200px)}
+body.show-mode #prizeTag{font-size:clamp(13px,1.15vw,20px); padding:7px 18px}
+body.show-mode .stat b{font-size:clamp(26px,2.4vw,44px)}
+body.show-mode .stat span{font-size:clamp(9px,.62vw,12px)}
+body.show-mode .reel-item{font-size:clamp(28px,4.2vw,68px)}
+/* Nothing to click on a monitor — hide the pointer once it stops moving. */
+body.show-mode.idle{cursor:none}
+
+#exitShow{
+  /* Bottom-right, not top-right: the top-right corner belongs to the pool and
+     winner counters, and the chip was covering them. */
+  position:fixed; bottom:20px; right:20px; z-index:80;
+  display:none; align-items:center; gap:9px;
+  padding:11px 17px; border-radius:999px;
+  background:rgba(16,16,25,.92); border:1px solid var(--line);
+  color:var(--muted); font-size:12.5px; font-weight:700;
+  backdrop-filter:blur(8px);
+  opacity:0; transition:opacity .25s, background .18s, color .18s;
+}
+#exitShow kbd{
+  font:inherit; font-size:11px; padding:2px 6px; border-radius:5px;
+  background:rgba(255,255,255,.10); border:1px solid var(--line);
+}
+#exitShow:hover{background:rgba(239,71,111,.20); color:var(--txt); border-color:var(--pink)}
+body.show-mode #exitShow{display:flex}
+body.show-mode:not(.idle) #exitShow{opacity:1}
+
 @media (max-width:1100px){
   :root{--panel-w:340px}
   .stats{gap:16px}
@@ -388,6 +435,12 @@ body.presenting #topbar{padding:26px 44px 12px}
       <div class="stat pool"><b id="statPool">0</b><span>in the pool</span></div>
       <div class="stat drawn"><b id="statDrawn">0</b><span>winners</span></div>
     </div>
+    <button id="showModeBtn" title="Show mode — hide everything but the roulette (S)">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+      </svg>
+      <span>Show mode</span>
+    </button>
     <button id="panelToggle" title="Toggle panel (P)" aria-label="Toggle panel">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
         <path d="M3 6h18M3 12h18M3 18h18"/>
@@ -415,7 +468,7 @@ body.presenting #topbar{padding:26px 44px 12px}
         <button class="btn primary" id="emptyCta">Open import</button>
       </div>
     </div>
-    <p id="hint">Press SPACE to spin &nbsp;·&nbsp; F for fullscreen &nbsp;·&nbsp; P for panel</p>
+    <p id="hint">SPACE to spin &nbsp;·&nbsp; S for show mode &nbsp;·&nbsp; F fullscreen &nbsp;·&nbsp; P panel</p>
   </main>
 
   <aside id="panel">
@@ -582,6 +635,13 @@ body.presenting #topbar{padding:26px 44px 12px}
   </div>
 </div>
 
+<button id="exitShow" title="Leave show mode">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+    <path d="M18 6 6 18M6 6l12 12"/>
+  </svg>
+  Exit show mode <kbd>Esc</kbd>
+</button>
+
 <canvas id="confetti"></canvas>
 <div id="toasts"></div>
 
@@ -666,7 +726,7 @@ const state = {
   sheet: { url: "", tab: "", col: "", weightCol: "", headers: [] },
   opts: {
     mode: "auto", duration: 6, removeWinner: true, mergeDupes: false,
-    sound: true, confetti: true, autoSync: false
+    sound: true, confetti: true, autoSync: false, showMode: false
   }
 };
 
@@ -1355,7 +1415,11 @@ function wire() {
 
   // Spin
   $("#spinBtn").addEventListener("click", spin);
-  $("#emptyCta").addEventListener("click", () => goTab("import"));
+  $("#emptyCta").addEventListener("click", () => {
+    if (document.body.classList.contains("show-mode")) setShowMode(false);
+    document.body.classList.remove("panel-hidden");
+    goTab("import");
+  });
 
   // Pool tab
   $("#quickAddForm").addEventListener("submit", e => {
@@ -1506,6 +1570,11 @@ function wire() {
   // Panel
   $("#panelToggle").addEventListener("click", () => document.body.classList.toggle("panel-hidden"));
 
+  // Show mode
+  $("#showModeBtn").addEventListener("click", () => setShowMode(true));
+  $("#exitShow").addEventListener("click", () => setShowMode(false));
+  addEventListener("mousemove", () => { if (document.body.classList.contains("show-mode")) armIdle(); });
+
   // Keyboard
   addEventListener("keydown", e => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
@@ -1516,8 +1585,13 @@ function wire() {
       if ($("#winnerOverlay").classList.contains("show")) { closeWinner(); setTimeout(spin, 380); }
       else spin();
     } else if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
+    else if (e.key === "s" || e.key === "S") { setShowMode(!document.body.classList.contains("show-mode")); }
     else if (e.key === "p" || e.key === "P") { document.body.classList.toggle("panel-hidden"); }
-    else if (e.key === "Escape") { closeWinner(); }
+    else if (e.key === "Escape") {
+      // One Esc, one step back: dismiss the winner if it's up, otherwise leave show mode.
+      if ($("#winnerOverlay").classList.contains("show")) closeWinner();
+      else if (document.body.classList.contains("show-mode")) setShowMode(false);
+    }
   });
 
   addEventListener("resize", () => { if (!isReelMode()) sizeWheel(); });
@@ -1530,6 +1604,39 @@ function wire() {
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => toast("Fullscreen was blocked", "err"));
+}
+
+/* ---------- Show mode ------------------------------------------------------
+   One action for "this screen is now facing the room": strips the operator UI,
+   goes fullscreen, and hides the mouse pointer when it stops moving.
+   Fullscreen is a best-effort extra — if the browser blocks it, the stripped
+   layout still stands on its own. */
+let idleTimer = null;
+
+function setShowMode(on, { fullscreen = true } = {}) {
+  document.body.classList.toggle("show-mode", on);
+  state.opts.showMode = on;
+  save();
+
+  if (on) {
+    // Only on a real click/keypress — browsers reject a fullscreen request on load.
+    if (fullscreen) document.documentElement.requestFullscreen?.().catch(() => {});
+    armIdle();
+  } else {
+    clearTimeout(idleTimer);
+    document.body.classList.remove("idle");
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  // The stage changes size in both directions, so the wheel has to be re-measured.
+  setTimeout(() => { if (!isReelMode()) sizeWheel(); }, 140);
+}
+
+function armIdle() {
+  clearTimeout(idleTimer);
+  document.body.classList.remove("idle");
+  idleTimer = setTimeout(() => {
+    if (document.body.classList.contains("show-mode")) document.body.classList.add("idle");
+  }, 2600);
 }
 
 /* =============================================================================
@@ -1555,6 +1662,9 @@ function init() {
   wire();
   renderAll();
   updateAutoSync();
+  // Restore show mode so a refresh on the monitor comes back clean, but leave
+  // fullscreen alone — it needs a user gesture the page reload doesn't have.
+  if (state.opts.showMode) setShowMode(true, { fullscreen: false });
 
   // The wheel needs a settled layout before it can size itself.
   requestAnimationFrame(() => { if (!isReelMode()) sizeWheel(); });

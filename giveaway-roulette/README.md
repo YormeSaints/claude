@@ -134,9 +134,10 @@ optional tickets column) if you want to test the flow before the real thing.
 | Key | Does |
 | --- | --- |
 | `Space` / `Enter` | Spin — and from the winner screen, reveal the next one |
-| `F` | Fullscreen (hides everything but the wheel) |
+| `S` | **Show mode** — the monitor-facing view |
+| `F` | Fullscreen |
 | `P` | Show/hide the control panel |
-| `Esc` | Close the winner screen |
+| `Esc` | Close the winner screen, then leave show mode |
 
 **Multiple prizes.** Leave *Remove winner from the pool* on. Set the prize name in the
 **Winners** tab between draws — it shows on the big screen and is saved with each result.
@@ -147,9 +148,30 @@ completely — the person returns to the pool and drops off the winners list.
 
 **Exports.** Both the pool and the winners list export to CSV from their tabs.
 
+### Show mode
+
+The **Show mode** button in the top bar (or `S`) is the one-click monitor view. It:
+
+- hides the control panel, the toolbar buttons, and the keyboard hint
+- goes fullscreen
+- gives the extra space to the wheel, which grows noticeably
+- keeps what the room cares about: event title, prize, pool count, winner count
+- hides the mouse pointer once you stop moving it
+
+![Show mode](docs/screenshot-showmode.png)
+
+To get out: press `Esc`, or move the mouse and click **Exit show mode** (bottom right —
+it fades in on movement and back out when you stop).
+
+`Esc` steps back one level at a time, so if a winner is on screen the first `Esc` just
+dismisses the winner and leaves you in show mode.
+
+Show mode persists across a refresh, so if the monitor machine reloads it comes back
+clean. Fullscreen can't be restored automatically — browsers require a click or keypress
+for that — so press `F` or `S` again after a reload.
+
 ### Presentation tips
 
-- Press `F`, then `P`. You get the wheel, the event title, the prize, and the counters.
 - The event title at the top left is editable — click it and type.
 - Wheel vs. reel is automatic (wheel up to 50 people, reel beyond), overridable in
   **Settings**. Names on the wheel get genuinely unreadable past ~50, so the reel is
@@ -194,9 +216,9 @@ npm install        # Playwright only
 npm test
 ```
 
-Two Playwright suites (58 checks) cover the draw mechanics, the wheel/reel rendering,
+Three Playwright suites (88 checks) cover the draw mechanics, the wheel/reel rendering,
 CSV and Google-Sheet URL parsing, the event-day sync workflow, error handling, and a
-5,000-participant scale run.
+5,000-participant scale run, plus show mode's layout, exit paths, and persistence.
 
 `test/offline.test.mjs` covers the service worker but is **not** part of `npm test`:
 service workers don't activate under sandboxed headless Chromium, so it can only be run
